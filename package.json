@@ -52,7 +52,8 @@
     "make:venv": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/make-venv.ps1",
     "check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1",
     "check:live": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Live",
-    "check:python-live": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -PythonLive"
+    "check:python-live": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -PythonLive",
+    "test:live-paths": "node --import ./tests/stubs/register.mjs tests/live-path-guard.mjs"
   },
   "dsh": {
     "bundle": {

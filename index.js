@@ -15,10 +15,10 @@
 // Skills: sketchup-modeling（怎么建模）, sketchup-drawings（从图纸开始）
 // ============================================================================
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { mkdir, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises'
+import { mkdir, lstat, readFile, readdir, realpath, stat, unlink } from 'node:fs/promises'
 import { spawn, spawnSync } from 'node:child_process'
 import net from 'node:net'
-import { dirname, extname, isAbsolute, join, relative, resolve, win32 } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -231,25 +231,42 @@ function isWithin(root, target) {
 }
 
 // Resolve the nearest existing ancestor so a not-yet-created output path is
-// still checked against symlink escapes (e.g. workspace/link -> outside).
+// still checked against symlink/junction escapes (e.g. workspace/link -> outside).
+// Any resolution error is fatal for the guard: we never fall back to a lexical
+// path, because that would turn an unverifiable target into an allowed one.
 async function canonicalizeForGuard(target) {
   let cursor = target
   const suffix = []
   while (true) {
     try {
       const canonical = await realpath(cursor)
+      if (suffix.length > 0 && !(await stat(cursor)).isDirectory()) {
+        throw new Error(`cannot safely resolve path inside the workspace: ${target} (ancestor is not a directory)`)
+      }
       return resolve(canonical, ...suffix.reverse())
     } catch (error) {
-      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
-        const parent = dirname(cursor)
-        if (parent === cursor) throw error
-        suffix.push(cursor.slice(parent.length).replace(/^[\\/]+/u, ''))
-        cursor = parent
-        continue
+      if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') {
+        throw new Error(`cannot safely resolve path inside the workspace: ${target} (${error?.code || error?.message || 'resolution error'})`)
       }
-      // 不可达的 UNC/网络路径、符号链接环等：根本无法规范化。
-      // 回落到词法路径，让工作区围栏给出正确的拒绝信息，而不是抛系统错误。
-      return resolve(target)
+      // A dangling symlink/junction is not an ordinary "new file": reject it
+      // rather than walking past it and letting a later write follow the link.
+      let info = null
+      try {
+        info = await lstat(cursor)
+      } catch (statError) {
+        if (statError?.code !== 'ENOENT' && statError?.code !== 'ENOTDIR') {
+          throw new Error(`cannot safely resolve path inside the workspace: ${target} (${statError?.code || statError?.message || 'lstat error'})`)
+        }
+      }
+      if (info?.isSymbolicLink()) {
+        throw new Error(`cannot safely resolve path inside the workspace: ${target} (unresolvable link)`)
+      }
+      const parent = dirname(cursor)
+      if (parent === cursor) {
+        throw new Error(`cannot safely resolve path inside the workspace: ${target}`)
+      }
+      suffix.push(basename(cursor))
+      cursor = parent
     }
   }
 }
@@ -264,10 +281,13 @@ async function resolveWorkspacePath(rawPath, exec, config, { mustExist = false, 
   }
   const target = resolve(isAbsolute(rawPath) ? rawPath : join(workspace, rawPath))
   if (config.restrictToWorkspace) {
-    const [canonicalWorkspace, canonicalTarget] = await Promise.all([
-      realpath(workspace).catch(() => resolve(workspace)),
-      canonicalizeForGuard(target),
-    ])
+    // If the workspace itself cannot be resolved, deny instead of trusting a
+    // lexical guess. Realpath also resolves workspace-level links consistently
+    // with the target side.
+    const canonicalWorkspace = await realpath(workspace).catch((error) => {
+      throw new Error(`${kind} cannot resolve the dsh session workspace safely: ${workspace} (${error?.code || error?.message || 'resolution error'})`)
+    })
+    const canonicalTarget = await canonicalizeForGuard(target)
     if (!isWithin(canonicalWorkspace, canonicalTarget)) {
       throw new Error(`${kind} must stay inside the dsh session workspace: ${workspace}`)
     }
@@ -1866,6 +1886,7 @@ export const internals = {
   extensionState,
   sessionWorkspace,
   resolveWorkspacePath,
+  canonicalizeForGuard,
   isWithin,
   candidatePythonExecutables,
   pruneBackups,

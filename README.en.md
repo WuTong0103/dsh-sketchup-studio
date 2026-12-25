@@ -6,7 +6,13 @@
 
 ![A DSH conversation driving a SketchUp stage model over a local bridge](docs/preview.svg)
 
-**Version 1.53.0** · DSH 0.1.0-rc.6 – 0.3.x · SketchUp 2026 (tested on 26.2.243 / Ruby 3.2.2) · MIT
+**Version 1.53.0** ([v1.53.0 Release](https://github.com/WuTong0103/dsh-sketchup-studio/releases/tag/v1.53.0)) · MIT
+
+- **Platform**: tested on Windows 11 + SketchUp 2026 (26.2.243 / Ruby 3.2.2); **SketchUp 2024/2025 and Windows 10 are NOT yet verified**.
+- **DSH compatibility** (identical to `package.json` `engines.dsh` / `peerDependencies`):
+  `@deepseek-ai/dsh-tools` `^0.1.0-rc.6 || ^0.2.0-rc.2 || ^0.2.1-alpha.1 || ^0.3.0-rc.1`;
+  `@deepseek-ai/schemastery` `^3.18.1 || ^3.18.5-alpha.1`; Node.js `>=22.12.0`.
+  **The DSH version verified on real hardware is 0.3.0-rc.1** (other versions in the range were not tested individually).
 
 ## What it is
 
@@ -16,14 +22,14 @@ One DSH plugin plus one SketchUp extension:
 - **2 skills** — `sketchup-modeling` (how to model, inspect and capture) and `sketchup-drawings` (drawing → model workflow);
 - **32 drawing-pipeline scripts** — DXF direct read, plan-image extraction, plan JSON, code standards, geometry self-check, triangle-level audits;
 - **A local bridge** — the Node host talks JSON-lines to the Ruby extension on `127.0.0.1:47321`, with a random token on every request;
-- **No cloud** — models, drawings, textures and deliverables stay on your machine; the plugin uploads nothing.
+- **Local processing, no telemetry** — models, drawings, textures and deliverables stay on your machine; the plugin itself collects no telemetry and makes no outbound network requests. External tools you choose to run (DSH, ODA File Converter, D5 Lite, `pip`, …) have their own network behaviour; see [SECURITY.md](SECURITY.md).
 
 ## Install
 
 ### 1. Requirements
 
-- **DeepSeek Harness Desktop** (0.1.0-rc.6 – 0.3.x; tested on 0.3.0-rc.1)
-- **SketchUp 2026** on Windows (2025 untested)
+- **DeepSeek Harness Desktop**: satisfies the compatibility range above; real-hardware testing was done on 0.3.0-rc.1 only
+- **SketchUp 2026** on Windows (Windows 11 tested; SketchUp 2024/2025 and Windows 10 are NOT yet verified)
 - Download `dsh-sketchup-studio-1.53.0.zip` from the GitHub Releases page
 
 ### 2. Add to DSH
@@ -73,6 +79,17 @@ su_save   { path: "SU/产出/…/model.skp" }    # save the .skp
 
 Working rhythm: `su_status` → `su_run` → `su_views` + `read_image` → `su_save`.
 Use `su_undo` / `su_history` to roll back, and `su_run preview: true` to dry-run a script first.
+
+## Release status
+
+- Public repository: https://github.com/WuTong0103/dsh-sketchup-studio
+- v1.53.0 is published: https://github.com/WuTong0103/dsh-sketchup-studio/releases/tag/v1.53.0
+  (Tag `v1.53.0`; `main` at release time = `bf8362145284b7d81a76f15f4ace1c7b31fcb7e8`)
+- CI actually ran and passed: [main](https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798597671),
+  [Tag v1.53.0](https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798806647) (offline Node / Python / Ruby syntax / PowerShell syntax / ZIP·RBZ build)
+- Release assets were downloaded and verified: ZIP `0AC0C8D8484D46502083DF14F7ABFA648FBF43BCD70AB4F190632A9D560C8650` (133 entries, 521,929 B);
+  RBZ `B4BB06C42C562455F30FD520B6419384224883FA8EDBB9A966B754BE20CE02C4` (7 entries, 48,137 B)
+- Post-release workspace-path hardening and documentation fixes live in `main` commits **after** `v1.53.0`; they do **not** modify the published Tag / Release or replace uploaded assets. Unverified real-hardware items are listed in [docs/REGRESSION.md](docs/REGRESSION.md).
 
 ## Tools (21)
 
@@ -131,17 +148,32 @@ Environment overrides: `SU_ROOT` (semicolon-separated extra SketchUp install roo
 
 - the bridge binds to `127.0.0.1` only and requires a 64-hex token in `%LOCALAPPDATA%\dsh-su-studio\config.json`;
 - request cap 1 MiB, at most 16 clients, 30 s idle timeout;
-- file I/O is confined to the DSH workspace and real paths are resolved to block symlink escapes;
+- **path guard on file-tool arguments (defence in depth, NOT a code sandbox)**: `su_save` / `su_capture` / `su_import` /
+  `su_export` and the script path of `su_run` are confined to the DSH session workspace; the Ruby bridge independently
+  checks `save` / `capture(shot)` / `import` / `export` / `open` / `run`. Existing targets use real-path resolution;
+  new targets resolve the nearest existing ancestor. Symlinks / Windows directory junctions escaping the workspace,
+  dangling links and resolution errors are denied. Host `su_*` tools do **not** expose `allow_outside`; only a direct
+  bridge client passing a real boolean `allow_outside: true` opts out (strings/numbers do not);
+- **not a code sandbox**: `su_run`, `su_eval`, `su_pipeline` and the bundled Ruby/Python pipeline scripts run with your
+  user rights and can read/write anywhere, use the network or run system commands. The path guard only prevents
+  file-tool argument mistakes; it cannot confine the code you choose to run;
 - `su_run` backs up the current model to `%LOCALAPPDATA%\dsh-su-studio\backups\` by default (`backupKeep` / `backupMaxMb`);
-- nothing is sent off the machine; disabling the plugin unregisters tools and skills and leaves SketchUp untouched.
+- **no telemetry / no plugin-initiated network access**: the plugin uploads no models, files or usage data and the local
+  bridge is loopback TCP only. External tools you invoke (ODA/D5/`pip`, …) and DSH itself are outside that promise.
+  Disabling the plugin unregisters its tools and skills and leaves SketchUp untouched. See [SECURITY.md](SECURITY.md).
 
 ## Known limits
 
 - `pipeline/` scripts follow an earlier baseline and ship under the package version (1.53.0); all 32 entries work, DXF direct-read and triangle audits are tested;
 - `su_texture apply` normalises each face to 0..1; there is no separate `fit` switch and no tiling parameter;
 - `su_views` covers front / top / side / iso only, and fails on an empty model;
-- **Windows + SketchUp 2026 only**; `.skp` files with external textures may need relinking after a move;
-- ODA File Converter is not bundled — drop `ODAFileConverter.exe` into `vendor\oda\app\` to convert DWG;
+- target platform is **Windows + SketchUp 2026** (only Windows 11 + SketchUp 26.2.243 / Ruby 3.2.2 tested);
+  **SketchUp 2024, SketchUp 2025 and Windows 10 are NOT yet verified**; `.skp` files with external textures may need relinking after a move;
+- **observed SketchUp crash (unresolved, upstream triage pending)**: on SketchUp 2026.2.243, after importing a DAE via
+  `su_import`, a later undoable `su_run`/`su_eval` (including `preview`) or audit can crash SketchUp (BugSplat).
+  The same crash was reproduced without the path-guard changes. For now, save and restart SketchUp after a DAE import
+  before using undo/preview/audit, or avoid mixing DAE import with those operations in one session;
+- ODA File Converter is not bundled — drop `ODAFileConverter.exe` into `vendor\oda\app\` to convert DWG (confirm its licence yourself);
 - `.venv` and `vendor` are not in the repository: the pipeline prefers DSH's runtime Python (numpy / Pillow); optional dependencies are listed in `requirements.txt` (trimesh / python-fcl for mesh audits) and `scripts/make-venv.ps1` can create a local `.venv`.
 
 ## Contributing and governance
@@ -154,8 +186,9 @@ Environment overrides: `SU_ROOT` (semicolon-separated extra SketchUp install roo
 ## Development
 
 ```powershell
-node tests/run.mjs                                        # four offline suites: unit / protocol / tools / schema
-node --import ./tests/stubs/register.mjs tests/live-tools.mjs   # live: camera / texture / capture / preview / audit
+node tests/run.mjs                                        # five offline suites: unit / protocol / tools / schema / release-meta
+node --import ./tests/stubs/register.mjs tests/live-tools.mjs      # live: camera / texture / capture / preview / audit
+node --import ./tests/stubs/register.mjs tests/live-path-guard.mjs # live: workspace guard (raw bridge + host tools)
 pwsh scripts/post-upgrade-check.ps1                      # versions / token / offline / live
 .venv\Scripts\python.exe scripts/build-artifacts.py      # build dist\*.zip and dist\*.rbz
 ```
@@ -171,7 +204,7 @@ lib/sketchup-extension.js extension deployment and config
 sketchup/dsh_su_studio/  SketchUp Ruby extension (server / ops / su_kit / su_parts)
 skills/                  two DSH skills
 pipeline/                32 drawing → model scripts
-test/                    offline and live tests
+tests/                   five offline suites + live tests (live-tools / live-path-guard, …)
 docs/                    detail illustration and screenshots
 locale/                  DSH plugin-card copy (zh / en)
 ```

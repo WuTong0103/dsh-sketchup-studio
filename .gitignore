@@ -47,4 +47,5 @@ asset-import-*/
 oda-test-*/
 preflight-*/
 tmp*.json
+.live-path-guard-work*/
 

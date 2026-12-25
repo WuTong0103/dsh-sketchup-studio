@@ -447,6 +447,9 @@ module DSH
       # 复用 ops 的 eval（操作包 + stdout 捕获 + 变更统计），所以撤销仍是一步。
       def cmd_run(req)
         script = req['script'].to_s
+        unless Ops.inside_workspace?(script) || req['allow_outside'] == true
+          raise Error.new('outside_workspace', "拒绝读取工作区之外的脚本: #{script}")
+        end
         raise Error.new('not_found', "script not found: #{script}") unless File.file?(script)
         preflight_syntax!(script)
         $ARGS = req['args'] || {}
@@ -604,10 +607,10 @@ module DSH
       def cmd_save(req)
         path = req['path'].to_s
         raise Error.new('bad_args', 'save needs an absolute .skp path') if path.empty?
-        FileUtils.mkdir_p(File.dirname(path))
+        # 路径校验/建目录统一交给 Ops::ACTIONS['save']（先校验，后 mkdir）。
         Ops::ACTIONS['save'].call(self, { 'path' => path,
                                           'overwrite' => req.key?('overwrite') ? req['overwrite'] : true,
-                                          'allow_outside' => true })
+                                          'allow_outside' => req['allow_outside'] == true })
       end
 
       def cmd_capture(req)
@@ -618,7 +621,7 @@ module DSH
           safe = name.gsub(/[^0-9A-Za-z_\-]/, '_')
           path = File.join(Ops::Paths.shots, "#{safe}.png")
         end
-        FileUtils.mkdir_p(File.dirname(path))
+        # 先不建目录：由 shot 动作在通过工作区校验之后再 mkdir。
         args = {
           'path' => path,
           'width' => (req['width'] || 1280).to_i,
@@ -628,12 +631,15 @@ module DSH
         }
         args['camera'] = req['camera'] if req['camera'].is_a?(Hash)
         args['render_mode'] = req['render_mode'] if req['render_mode']
-        args['allow_outside'] = true if req['allow_outside']
+        args['allow_outside'] = req['allow_outside'] == true
         Ops::ACTIONS['shot'].call(self, args)
       end
 
       def cmd_open(req)
         path = req['path'].to_s
+        unless Ops.inside_workspace?(path) || req['allow_outside'] == true
+          raise Error.new('outside_workspace', "拒绝读取工作区之外的模型: #{path}")
+        end
         raise Error.new('not_found', "file not found: #{path}") unless File.file?(path)
         raise Error.new('unsupported', 'Sketchup.open_file not available') unless Sketchup.respond_to?(:open_file)
         Sketchup.open_file(path)
@@ -707,14 +713,13 @@ module DSH
       end
 
       def cmd_import(req)
-        args = { 'path' => req['path'] }
-        args['allow_outside'] = true if req['allow_outside']
-        Ops::ACTIONS['import'].call(self, args)
+        Ops::ACTIONS['import'].call(self, { 'path' => req['path'],
+                                           'allow_outside' => req['allow_outside'] == true })
       end
 
       def cmd_export(req)
         Ops::ACTIONS['export'].call(self, { 'path' => req['path'],
-                                            'allow_outside' => req['allow_outside'] ? true : false })
+                                            'allow_outside' => req['allow_outside'] == true })
       end
 
       def cmd_help(_req)

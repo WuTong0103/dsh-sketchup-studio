@@ -138,21 +138,90 @@ module DSH
       n.empty? ? e.typename : n
     end
 
-    # 路径是否在工作区内。
+    # 路径是否在工作区内（纵深防护；不是代码沙箱）。
     #
-    # ⚠️ 这个判断原来写成硬编码的工作区目录名 —— **写死了目录名**。
-    # 换机器后 save/export 一律报 outside_workspace，而且看不出原因。
-    # 现在按规范化后的前缀比较（大小写不敏感，Windows 上盘符大小写常不一致）。
+    # su_run / su_eval 可以在 SketchUp 进程内执行任意 Ruby，拥有当前用户
+    # 的全部文件权限。本函数只保护"文件工具参数"不被路径穿越/符号链接/
+    # Windows 目录联接带到工作区之外；它不能限制恶意 Ruby 代码。
+    #
+    # 规则：
+    #   · 空路径、非法路径、任何解析异常 → 拒绝（fail closed）；
+    #   · 已存在目标：File.realpath 解析所有 symlink / junction；
+    #   · 不存在的目标：向上找到最近的已存在祖先做 realpath，再拼回剩余段；
+    #   · 悬挂的 symlink / junction → 拒绝；
+    #   · Windows 下盘符与路径大小写不敏感，统一用 "/" 比较。
+    def path_guard_windows?
+      File::ALT_SEPARATOR == '\\' || RUBY_PLATFORM.to_s =~ /mswin|mingw|cygwin/i
+    end
+
+    # 仅用于比较的规范化：统一分隔符、Windows 下折叠大小写、去掉末尾斜杠。
+    def normalize_guard_path(path)
+      s = path.to_s.tr('\\', '/')
+      s = s.gsub(%r{/+}, '/')
+      s = s.downcase if path_guard_windows?
+      if s.length > 1 && s.end_with?('/') && s !~ %r{\A[a-z]:/\z}
+        s = s.sub(%r{/+\z}, '')
+      end
+      s
+    end
+
+    def path_within_guard?(root, candidate)
+      r = normalize_guard_path(root)
+      c = normalize_guard_path(candidate)
+      return false if r.empty? || c.empty?
+      prefix = r.end_with?('/') ? r : "#{r}/"
+      c == r || c.start_with?(prefix)
+    end
+
+    # 把不存在目标的最近已存在祖先进 realpath，再拼回剩余路径段。
+    # 无法证明安全（解析异常 / 悬挂链接 / 达到根仍失败）→ nil。
+    def canonical_path_for_guard(path)
+      raw = path.to_s
+      return nil if raw.empty? || raw.include?("\0")
+      begin
+        cursor = File.expand_path(raw.tr('\\', '/'))
+      rescue StandardError
+        return nil
+      end
+      suffix = []
+      loop do
+        begin
+          real = File.realpath(cursor)
+          # 不存在的剩余段只能挂在目录下面；挂在已存在的文件下不是合法目标。
+          return nil if !suffix.empty? && !File.directory?(cursor)
+          return File.expand_path(File.join(real, *suffix.reverse))
+        rescue Errno::ENOENT, Errno::ENOTDIR
+          # 悬挂链接（含指向不存在目标的目录联接）不能当作普通"新文件"放行。
+          begin
+            return nil if File.symlink?(cursor)
+          rescue StandardError
+            return nil
+          end
+          parent = File.dirname(cursor)
+          return nil if parent == cursor
+          suffix << File.basename(cursor)
+          cursor = parent
+        rescue StandardError
+          return nil
+        end
+      end
+    end
+
     def inside_workspace?(path)
-      return true if path.nil? || path.to_s.empty?
-      p = File.expand_path(path.to_s.tr('\\', '/'))
-      r = File.expand_path(Paths.workspace.to_s.tr('\\', '/'))
-      return true if p == r || p.start_with?(r + '/')
-      false
+      return false if path.nil? || path.to_s.empty?
+      ws = File.realpath(Paths.workspace.to_s.tr('\\', '/'))
+      return false unless File.directory?(ws)
+      candidate = canonical_path_for_guard(path)
+      return false if candidate.nil?
+      path_within_guard?(ws, candidate)
     rescue StandardError
-      # 判断本身出问题时**放行**：宁可允许写盘，也不要因为守卫自身出错
-      # 把正常工作全挡住（这个守卫是防误操作，不是安全边界）。
-      true
+      # 守卫自身无法完成判断时一律拒绝（不能 fail open）。
+      false
+    end
+
+    # allow_outside 只有显式布尔 true 才生效；"true"/1 等一律不算。
+    def allow_outside?(args)
+      args.is_a?(Hash) && args['allow_outside'] == true
     end
 
     def capture
@@ -705,10 +774,14 @@ module DSH
         name = (args['name'] || "shot-#{Time.now.strftime('%H%M%S')}").to_s.gsub(/[^0-9A-Za-z_\-]/, '_')
         path = "#{Paths.shots}/#{name}.png"
       end
-      if !inside_workspace?(path.tr('\\', '/')) && !args['allow_outside']
+      if !inside_workspace?(path) && !allow_outside?(args)
         raise Error.new('outside_workspace', "拒绝写入工作区之外的路径: #{path}")
       end
       FileUtils.mkdir_p(File.dirname(path))
+      # mkdir 之后再确认一次：防止检查后父目录被替换成指向外部的链接。
+      if !inside_workspace?(path) && !allow_outside?(args)
+        raise Error.new('outside_workspace', "拒绝写入工作区之外的路径: #{path}")
+      end
 
       # 记住状态，拍完恢复（否则我的取景会污染你的工作视图）
       cam = v.camera
@@ -805,12 +878,11 @@ module DSH
         stamp = Time.now.strftime('%Y%m%d-%H%M%S')
         path = "#{Paths.workspace}/models/model-#{stamp}.skp"
       end
-      path = path.to_s.tr('\\', '/')
+      path = File.expand_path(path.to_s.tr('\\', '/'))
       # ⚠️ 这里原来写的是硬编码的工作区目录名 —— **写死了工作区名**。
       # 换机器（或改目录名）之后，连正常保存都会被拒：
       # 症状是 save/export 一律报 outside_workspace，而原因看不出来。
-      # 现在用上面的四步定位结果判断。
-      if !inside_workspace?(path) && !args['allow_outside']
+      if !inside_workspace?(path) && !allow_outside?(args)
         raise Error.new('outside_workspace',
                                    "拒绝写入工作区之外的路径: #{path}（确实要写请传 allow_outside: true）")
       end
@@ -818,8 +890,11 @@ module DSH
         raise Error.new('exists', "文件已存在: #{path}（要覆盖请传 overwrite: true）")
       end
       require 'fileutils'
-      path = File.expand_path(path.to_s.tr('\\', '/'))
       FileUtils.mkdir_p(File.dirname(path))
+      # mkdir 之后再确认一次：防止检查后父目录被替换成指向外部的链接。
+      if !inside_workspace?(path) && !allow_outside?(args)
+        raise Error.new('outside_workspace', "拒绝写入工作区之外的路径: #{path}")
+      end
       ok = m.save(path)
       size = File.exist?(path) ? File.size(path) : 0
       actual = (m.path.to_s.tr('\\', '/') rescue '')
@@ -1004,12 +1079,13 @@ module DSH
     # 从磁盘导入模型/组件（.skp / .dae / .obj 等），落在工作区内
     ACTIONS['import'] = lambda do |_srv, args|
       m = model
-      path = args['path'].to_s.tr('\\', '/')
-      raise Error.new('bad_args', '需要 path') if path.empty?
-      raise Error.new('not_found', "文件不存在: #{path}") unless File.exist?(path)
-      if !inside_workspace?(path) && !args['allow_outside']
+      raw = args['path'].to_s
+      raise Error.new('bad_args', '需要 path') if raw.strip.empty?
+      path = File.expand_path(raw.tr('\\', '/'))
+      if !inside_workspace?(path) && !allow_outside?(args)
         raise Error.new('outside_workspace', "拒绝读取工作区之外的文件: #{path}")
       end
+      raise Error.new('not_found', "文件不存在: #{path}") unless File.exist?(path)
       ok = m.import(path)
       { imported: ok ? true : false, path: path, entities_after: m.entities.length,
         new_top_level: m.entities.to_a.last(5).map { |e| entity_row(e) } }
@@ -1018,13 +1094,18 @@ module DSH
     # 导出：让我或你能拿到别的格式
     ACTIONS['export'] = lambda do |_srv, args|
       m = model
-      path = args['path'].to_s.tr('\\', '/')
-      raise Error.new('bad_args', '需要 path（含扩展名，如 .dae/.obj/.stl）') if path.empty?
-      if !inside_workspace?(path) && !args['allow_outside']
+      raw = args['path'].to_s
+      raise Error.new('bad_args', '需要 path（含扩展名，如 .dae/.obj/.stl）') if raw.strip.empty?
+      path = File.expand_path(raw.tr('\\', '/'))
+      if !inside_workspace?(path) && !allow_outside?(args)
         raise Error.new('outside_workspace', "拒绝写入工作区之外: #{path}")
       end
       require 'fileutils'
       FileUtils.mkdir_p(File.dirname(path))
+      # mkdir 之后再确认一次：防止检查后父目录被替换成指向外部的链接。
+      if !inside_workspace?(path) && !allow_outside?(args)
+        raise Error.new('outside_workspace', "拒绝写入工作区之外: #{path}")
+      end
       ok = m.export(path)
       { exported: ok ? true : false, path: path, bytes: (File.exist?(path) ? File.size(path) : nil) }
     end

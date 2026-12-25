@@ -97,7 +97,7 @@ facade/opening/texture/view/mesh/audit scripts and the real SketchUp builders we
 |---|---|
 | Parser check of `scripts/*.ps1` (PowerShell parser, no execution) | **PASS** |
 | `scripts/check.ps1` syntax + execution (`-Python .venv`) | **PASS** (Node + 10 pipeline scripts) |
-| `.github/workflows/ci.yml` static structure review | **NOT TESTED on GitHub Actions** (no repo/push yet) |
+| `.github/workflows/ci.yml` execution on GitHub Actions | **PASS** — [main run 51798597671](https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798597671) success (push `bf83621`); [tag run 51798806647](https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798806647) success. Two earlier runs failed and were fixed: `51797799109` (invalid YAML quoting, fixed in `a61a7b3`), `51798423883` (Windows runner cp1252 output, fixed with `PYTHONUTF8`/`PYTHONIOENCODING` in `bf83621`). Runner has no SketchUp, so CI covers offline/static checks only |
 
 ### 2.5 DSH tools / skills
 
@@ -106,6 +106,38 @@ facade/opening/texture/view/mesh/audit scripts and the real SketchUp builders we
 | Tool registry exposes 21 `su_*` tools | **PASS** (via DSH tool registry listing) |
 | `sketchup-modeling` skill loads | **PASS** (loaded through DSH skill loader) |
 | `sketchup-drawings` skill loads | **PASS** (loaded through DSH skill loader) |
+
+### 2.6 Post-release maintenance audit — workspace path guard (second round)
+
+**Scope**: host (`index.js`) and Ruby extension (`ops.rb` / `server.rb`) workspace checks; README/SECURITY/doc accuracy;
+GitHub About/Topics. Version remains `1.53.0`; the published `v1.53.0` Tag/Release/assets were **not modified**.
+
+| Check | Type | Result |
+|---|---|---|
+| Node suites `node tests/run.mjs` — unit / protocol / tools / schema / release-meta | offline, 5 suites | **PASS** (5/5) |
+| Host guard: inside existing/new nested target, outside existing/new, prefix trap, invalid file ancestor, NUL path, missing workspace, host `allow_outside` ignored | offline Node (`tests/tools.mjs`) | **PASS** |
+| Host guard: junction to outside for existing/new/nested targets, dangling junction after target removal | offline Node (junction created without admin) | **PASS** |
+| Host guard: file/directory symlink fixture | offline Node | **SKIP** — `EPERM` (this Windows account lacks `SeCreateSymbolicLinkPrivilege`); junction coverage PASS |
+| Ruby guard API: inside existing/new/nested, different drive letter/case, backslashes, sibling prefix, outside, junction existing/new, `nil`/empty/NUL, relative, UNC, strict `allow_outside` | live SketchUp 2026 Ruby 3.2.2 `su_eval` | **PASS** |
+| Ruby bridge direct: `shot`/`save`/`export`/`import`/`open`/`run` outside or through junction rejected, no outside files/dirs created | live SketchUp, stop/restart, `tests/live-path-guard.mjs` | **PASS** |
+| Ruby bridge `allow_outside: true` (boolean) outside `shot` + `export` succeed; `"true"` string rejected for `shot`/`export`; `1` rejected for `shot` | live SketchUp | **PASS** |
+| DSH host tools: `su_capture`/`su_save`/`su_export`/`su_run` outside & junction rejected; extra `allow_outside:true` field on `su_save` still rejected; positive `su_capture`/`su_save`/`su_export`/`su_run` inside workspace succeed | live SketchUp + host tool layer | **PASS** |
+| Ruby bridge / host `su_import` outside/junction | live SketchUp | **PASS** (rejected before import) |
+| **Positive `su_import` of an in-workspace file** | live SketchUp | **NOT TESTED** — see observed crash below; intentionally removed from live guard test to avoid destabilising SketchUp |
+| File / directory symlink fixture, real SketchUp bridge | live SketchUp | **SKIP** — symlink creation refused with `EPERM`; Windows junction & dangling junction PASS |
+| Existing live tools: camera / texture / capture / preview / audit (`tests/live-tools.mjs`) | live SketchUp | **PASS** on a fresh template; triangles 2810, collisions 0 |
+| `pwsh scripts/post-upgrade-check.ps1` | live + offline | **PASS** (after guard changes) |
+| GitHub About/Topics update via authenticated API | real GitHub | **PASS** — description and 10 topics set; Homepage left empty |
+| Python pipeline 23 scripts | offline | **PASS 17 / SKIP 6 / FAIL 0** (same classification as §2.2) |
+
+**Observed SketchUp crash (unresolved, upstream triage pending).** On this machine's SketchUp 2026.2.243,
+after importing a DAE (`su_import`, tested with both a DAE exported from the template and a synthetic minimal DAE),
+a later undoable `su_run`/`su_eval` (including `preview`) or audit caused SketchUp to crash with BugSplat and the
+bridge connection to reset. It reproduced on a fresh template with the pre-change import behavior; wrapping
+`m.import` in a SketchUp operation did not fix it, so that wrapper was reverted. The guard changes did not cause or
+fix it. Positive in-workspace import is therefore **NOT TESTED** in this round; negative import guard tests PASS.
+Workaround documented in README / SECURITY: save and restart SketchUp after a DAE import before undo/preview/audit,
+or avoid mixing DAE import with those operations in one session.
 
 ## 3. Manual checklist (not automated; status in this audit)
 
@@ -119,8 +151,10 @@ facade/opening/texture/view/mesh/audit scripts and the real SketchUp builders we
 | `scripts/check.ps1 -Live` / `tests/live.mjs` (starts/stops SketchUp via script) | **NOT TESTED** in this audit |
 | Pipeline live sections `--touching-model` (clear current model, build facade/stage) | **NOT TESTED** in this audit |
 | SketchUp 2024 / 2025, Windows 10 | **NOT TESTED** |
-| GitHub Actions workflow execution on GitHub | **NOT TESTED** (repo not created/pushed) |
-| GitHub Release creation / install from release assets on a clean machine | **NOT TESTED** |
+| GitHub Actions workflow execution on GitHub | **PASS** — main run 51798597671 success, tag run 51798806647 success (details §2.4) |
+| GitHub Release creation + public download hash verification | **PASS** — Release ID 497397765 published (not draft/prerelease); both assets downloaded from the public Release and SHA-256 matched (ZIP 521,929 B / 133 entries; RBZ 48,137 B / 7 entries) |
+| Fresh-machine install from Release assets / uninstall-reinstall | **NOT TESTED** |
+| GitHub repository creation, public visibility and first push | **PASS** — repo Public, admin verified before creation, first push normal (no force); main at release = bf8362145284b7d81a76f15f4ace1c7b31fcb7e8 (3 commits: root + 2 CI fixes) |
 
 ## 4. Sample asset provenance handling (this audit)
 

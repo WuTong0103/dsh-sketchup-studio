@@ -5,7 +5,13 @@
 
 ![DSH 对话经本机桥驱动 SketchUp 舞台模型](docs/preview.svg)
 
-**当前版本：1.53.0** · 适配 DSH 0.1.0-rc.6 ~ 0.3.x · SketchUp 2026（26.2.243 / Ruby 3.2.2 实测） · MIT
+**当前版本：1.53.0**（[v1.53.0 Release](https://github.com/WuTong0103/dsh-sketchup-studio/releases/tag/v1.53.0)） · MIT
+
+- **平台**：Windows 11 + SketchUp 2026（26.2.243 / Ruby 3.2.2）已实测；SketchUp 2024/2025、Windows 10 **尚未验证**。
+- **DSH 兼容范围**（与 `package.json` 的 `engines.dsh` / `peerDependencies` 一致）：
+  `@deepseek-ai/dsh-tools` `^0.1.0-rc.6 || ^0.2.0-rc.2 || ^0.2.1-alpha.1 || ^0.3.0-rc.1`；
+  `@deepseek-ai/schemastery` `^3.18.1 || ^3.18.5-alpha.1`；Node.js `>=22.12.0`。
+  **真机实测版本：DSH 0.3.0-rc.1**（其余兼容范围未逐版本实测）。
 
 ## 它是什么
 
@@ -15,14 +21,14 @@
 - **2 个技能** —— `sketchup-modeling`（建模/检查/出图的办法）与 `sketchup-drawings`（图纸→模型全流程）；
 - **32 条图纸脚本** —— DXF 直读、平面图提取、plan JSON、规范库、几何自检、三角面级审计；
 - **本机桥** —— Node 宿主 ↔ SketchUp 扩展走 `127.0.0.1:47321` JSON-lines，每次请求带随机令牌；
-- **不联网** —— 模型、图纸、贴图、交付物都只在你的电脑上，插件不上传任何内容。
+- **本机处理、无遥测** —— 模型、图纸、贴图、交付物都只在你的电脑上；插件本身不收集遥测、不主动发起外部网络访问。你主动运行的 DSH、ODA File Converter、D5 Lite、`pip` 等外部工具各有自己的网络行为，见 [SECURITY.md](SECURITY.md)。
 
 ## 安装
 
 ### 1. 准备
 
-- **DeepSeek Harness Desktop**（0.1.0-rc.6 ~ 0.3.x；在 0.3.0-rc.1 实测）
-- **SketchUp 2026**（Windows；2025 未测试）
+- **DeepSeek Harness Desktop**：满足上面的兼容范围；真机只在 0.3.0-rc.1 上验证过
+- **SketchUp 2026**（Windows 11 已实测；SketchUp 2024/2025、Windows 10 尚未验证）
 - 从 GitHub Releases 页面下载 `dsh-sketchup-studio-1.53.0.zip`
 
 ### 2. 装进 DSH
@@ -71,6 +77,17 @@ su_save   { path: "SU/产出/…/model.skp" }  # 存 .skp
 
 长任务遵循：`su_status` → `su_run` → `su_views` + `read_image` 看效果 → `su_save`；
 要回退就用 `su_undo` / `su_history`，写脚本前可以用 `su_run preview: true` 干跑。
+
+## 发布状态
+
+- 仓库已公开：https://github.com/WuTong0103/dsh-sketchup-studio
+- v1.53.0 已正式发布：https://github.com/WuTong0103/dsh-sketchup-studio/releases/tag/v1.53.0
+  （Tag `v1.53.0`；发布时 `main` = `bf8362145284b7d81a76f15f4ace1c7b31fcb7e8`）
+- CI 已实际运行并通过：[main](https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798597671)、
+  [Tag v1.53.0](https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798806647)（离线的 Node / Python / Ruby 语法 / PowerShell 语法 / ZIP·RBZ 构建）
+- 已下载 Release 附件核对：ZIP `0AC0C8D8484D46502083DF14F7ABFA648FBF43BCD70AB4F190632A9D560C8650`（133 项，521,929 B）；
+  RBZ `B4BB06C42C562455F30FD520B6419384224883FA8EDBB9A966B754BE20CE02C4`（7 项，48,137 B）
+- 发布后的工作区路径安全加固与文档修正位于 `v1.53.0` 之后的 `main` 提交中，**不会修改已发布的 Tag / Release，也不替换已发布附件**；真机未验证项见 [docs/REGRESSION.md](docs/REGRESSION.md)。
 
 ## 工具一览（21 个）
 
@@ -129,17 +146,29 @@ su_save   { path: "SU/产出/…/model.skp" }  # 存 .skp
 
 - 桥只绑定 `127.0.0.1`，要求 64 位十六进制令牌（`%LOCALAPPDATA%\dsh-su-studio\config.json`）；
 - 单请求 ≤ 1 MiB、最多 16 个连接、30 秒空闲断开；
-- 文件读写限制在 DSH 工作区内，并解析真实路径防止符号链接逃逸；
+- **文件工具的路径围栏（纵深防护，不是代码沙箱）**：`su_save` / `su_capture` / `su_import` / `su_export` /
+  `su_run` 的脚本路径被限制在 DSH 会话工作区内；Ruby Bridge 的 `save` / `capture(shot)` / `import` / `export` /
+  `open` / `run` 也独立检查。已存在目标用真实路径解析，不存在目标解析最近已存在父目录；符号链接 / Windows 目录联接
+  越出工作区、悬挂链接、解析异常一律拒绝。宿主 `su_*` 工具**不暴露** `allow_outside`；只有直接桥客户端显式传入
+  布尔 `allow_outside: true` 才放行（字符串/数字不算）；
+- **不是代码沙箱**：`su_run`、`su_eval`、`su_pipeline` 以及 pipeline 内的 Ruby/Python 脚本以你的用户权限运行，
+  可以读写工作区外任意文件、访问网络或执行系统命令。路径围栏只防止文件工具参数误用，不能限制你运行的代码；
 - `su_run` 默认先备份当前模型到 `%LOCALAPPDATA%\dsh-su-studio\backups\`（受 `backupKeep` / `backupMaxMb` 限制）；
-- 插件不向外发送数据；停用插件后工具与技能不再注册，SketchUp 不受影响。
+- **无遥测 / 不主动联网**：插件自身不上传模型、文件或使用数据；本地桥只走回环 TCP。你主动调用的工具（ODA/D5/`pip` 等）
+  与 DSH 本身不属于这一承诺范围。停用插件后工具与技能不再注册，SketchUp 不受影响。详见 [SECURITY.md](SECURITY.md)。
 
 ## 已知边界
 
 - `pipeline/` 的脚本实现沿用早期基线，版本号随包（1.53.0）；32 个入口均可用，DXF 直读与三角面审计已实测；
 - `su_texture` 的 `apply` 按面归一化到 0..1，没有单独的 `fit` 开关，也没有平铺（tile）参数；
 - `su_views` 仅 front / top / side / iso 四个视角，空模型会报错；
-- 仅支持 **Windows + SketchUp 2026**；`.skp` 引用外部贴图时移动目录后可能需要重新链接；
-- ODA File Converter 需自行下载并放到 `vendor\oda\app\`，`su_pipeline` 才能转换 DWG；
+- 目标平台为 **Windows + SketchUp 2026**（仅 Windows 11 + SketchUp 26.2.243 / Ruby 3.2.2 实测）；
+  **SketchUp 2024、SketchUp 2025、Windows 10 尚未验证**；`.skp` 引用外部贴图时移动目录后可能需要重新链接；
+- **已观察到的 SketchUp 崩溃（未解决，上游待定位）**：SketchUp 2026.2.243 在 `su_import` 导入 DAE 之后，
+  如果随后执行带 undo 的 `su_run`/`su_eval`（含 `preview`）或审计，SketchUp 可能崩溃（BugSplat）。
+  该问题在本次路径安全改动之前也能复现；目前请**导入 DAE 后先保存并重启 SketchUp，再继续撤销/preview/审计**，
+  或避免在同一会话中混合 DAE 导入与这些操作；
+- ODA File Converter 需自行下载并放到 `vendor\oda\app\`，`su_pipeline` 才能转换 DWG；它不随包分发，使用前请自行确认许可；
 - `.venv` 与 `vendor` 不进仓库：pipeline 优先用 DSH 运行时的 Python（numpy / Pillow），可选依赖见 `requirements.txt`（trimesh / python-fcl 用于网格体检），可用 `scripts/make-venv.ps1` 自建 `.venv`。
 
 ## 参与贡献与治理
@@ -152,8 +181,9 @@ su_save   { path: "SU/产出/…/model.skp" }  # 存 .skp
 ## 开发与验证
 
 ```powershell
-node tests/run.mjs                                        # 离线四套：unit / protocol / tools / schema
-node --import ./tests/stubs/register.mjs tests/live-tools.mjs   # 真机：camera / texture / capture / preview / audit
+node tests/run.mjs                                        # 离线五套：unit / protocol / tools / schema / release-meta
+node --import ./tests/stubs/register.mjs tests/live-tools.mjs      # 真机：camera / texture / capture / preview / audit
+node --import ./tests/stubs/register.mjs tests/live-path-guard.mjs # 真机：工作区路径围栏（Bridge 直连 + 宿主工具）
 pwsh scripts/post-upgrade-check.ps1                      # 版本 / token / 离线 / 真机
 .venv\Scripts\python.exe scripts/build-artifacts.py      # 打包 dist\*.zip、dist\*.rbz
 ```
@@ -169,7 +199,7 @@ lib/sketchup-extension.js 扩展部署与配置写入
 sketchup/dsh_su_studio/  SketchUp Ruby 扩展（server / ops / su_kit / su_parts）
 skills/                  两个 DSH 技能
 pipeline/                32 条图纸→模型脚本
-test/                     离线 + 真机测试
+tests/                   离线五套 + 真机测试（live-tools / live-path-guard 等）
 docs/                    插件详情图与截图
 locale/                  DSH 插件卡片文案（zh / en）
 ```

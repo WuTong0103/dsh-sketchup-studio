@@ -31,16 +31,16 @@
   `su_history` `su_undo` `su_redo`）、图纸（`su_preflight` `su_pipeline`）、
   表现（`su_camera` `su_texture`）；
 - **2 个技能**：`sketchup-modeling`、`sketchup-drawings`；
-- **本机桥** `127.0.0.1:47321`（随机令牌鉴权、1 MiB 请求上限、工作区真实路径围栏），
-  模型与文件不出本机；
+- **本机桥** `127.0.0.1:47321`（随机令牌鉴权、1 MiB 请求上限、工作区真实路径围栏）；
+  插件自身无遥测、不主动联网。`su_run`/`su_eval` 可执行任意 Ruby，路径围栏**不是**代码沙箱（见 `SECURITY.md`）
 - **DSH 0.3 适配** + 输出 JSON 净化、端口诊断、四视图、撤销别名、贴图 `preview` 等（见 `CHANGELOG.md`）。
 
 ## 兼容性
 
 | 组件 | 要求 |
 |---|---|
-| DeepSeek Harness | 0.1.0-rc.6 ~ 0.3.x（0.3.0-rc.1 实测） |
-| SketchUp | 2026（26.2.243 / Ruby 3.2.2 实测），Windows 11（本版实测；Windows 10 未验证） |
+| DeepSeek Harness | `@deepseek-ai/dsh-tools` `^0.1.0-rc.6 \|\| ^0.2.0-rc.2 \|\| ^0.2.1-alpha.1 \|\| ^0.3.0-rc.1`；`@deepseek-ai/schemastery` `^3.18.1 \|\| ^3.18.5-alpha.1`；`engines.dsh` 与 Node.js `>=22.12.0` 同 `package.json`。**真机实测仅 DSH 0.3.0-rc.1** |
+| SketchUp | Windows 11 + 2026（26.2.243 / Ruby 3.2.2 实测）；Windows 10、SketchUp 2024/2025 未验证 |
 | Python（可选，图纸管道/网格体检） | 3.12（DSH 运行时或 `requirements.txt` 自建 `.venv`） |
 
 其他 SketchUp 版本未在本版验证（见 `docs/REGRESSION.md` 的测试矩阵）。
@@ -78,6 +78,26 @@ SketchUp 端也可以直接用 `dsh-sketchup-studio-1.53.0.rbz` 通过 Extension
 - `su_views` 仅 front / top / side / iso，空模型会报错；
 - ODA File Converter 不随包分发（转 DWG 需自行放到 `vendor\oda\app\`）；D5 Lite 为可选外部 CLI；
 - `.venv` / `vendor` 不在仓库中；可选 Python 依赖见 `requirements.txt`。
+
+## 发布后记录（Post-release record，2026-12-25）
+
+本节为本地文件在发布后追加的记录；GitHub 上已发布的 Release 正文对应 `v1.53.0` Tag 当时的版本。
+
+- 仓库已公开：https://github.com/WuTong0103/dsh-sketchup-studio
+- v1.53.0 已正式发布：https://github.com/WuTong0103/dsh-sketchup-studio/releases/tag/v1.53.0
+  - Tag `v1.53.0` → `bf8362145284b7d81a76f15f4ace1c7b31fcb7e8`
+  - 发布时 `main` 也是 `bf8362145284b7d81a76f15f4ace1c7b31fcb7e8`（公开历史共 3 个提交：根提交 + 2 个 CI 修复）
+- GitHub Actions 实际运行并通过：
+  - main：https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798597671
+  - Tag v1.53.0：https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798806647
+- 两个附件已从公开 Release 下载并核对：
+  - `dsh-sketchup-studio-1.53.0.zip`：133 项，521,929 字节，
+    SHA-256 `0AC0C8D8484D46502083DF14F7ABFA648FBF43BCD70AB4F190632A9D560C8650`
+  - `dsh-sketchup-studio-1.53.0.rbz`：7 项，48,137 字节，
+    SHA-256 `B4BB06C42C562455F30FD520B6419384224883FA8EDBB9A966B754BE20CE02C4`
+- 本发布说明的“验证方式”反映 v1.53.0 发布时的本地真机范围；CI 仍不运行 SketchUp 真机测试。
+  发布后对工作区路径安全、README/SECURITY/REGRESSION 的更新位于 `v1.53.0` 之后的 `main` 提交，
+  **不修改已发布的 Tag / Release，也不替换已发布附件**。仍未完成的真机项见 `docs/REGRESSION.md`。
 
 资源来源与许可：见 `PROVENANCE.md`（历史私有样例已下架，仅保留在维护者本地归档）。安全问题：见 `SECURITY.md`。
 贡献指南：`CONTRIBUTING.md`。许可：MIT © dsh-sketchup-studio contributors。

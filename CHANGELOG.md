@@ -56,6 +56,26 @@ for the portability fixes listed below.
 - New regression checklist in `docs/REGRESSION.md` distinguishes live, fake-bridge
   and static tests and records what was actually executed.
 
+### Post-release maintenance (after the published v1.53.0 Tag/Release; not bundled in those assets)
+
+- **Workspace path guard hardened** (Ruby + Node): real-path resolution for existing targets, nearest existing
+  ancestor for new targets, fail-closed on resolution errors/dangling links, exact prefix match (no sibling-prefix
+  bypass), Windows drive/case/separator handling; `allow_outside` only via literal boolean `true`;
+  `shot` / `save` / `export` / `import` / `open` / `run` unified; host tools still never expose `allow_outside`.
+- `server.rb` no longer pre-creates parent directories outside the guard, and `cmd_save` no longer forces
+  `allow_outside: true`; file actions normalize paths consistently.
+- Tests: expanded `tests/tools.mjs` (host guard, junction, dangling junction, NUL/path-resolution failure,
+  missing workspace, host `allow_outside` ignored); added live `tests/live-path-guard.mjs` covering raw Ruby bridge
+  and DSH host tools (positive/negative). File-symlink fixtures SKIP where Windows denies symlink creation.
+- Fixed README/README.en: five offline suites, `tests/` directory, exact DSH peer range, measured DSH 0.3.0-rc.1,
+  DSH `0.3.0-rc.1` real-device scope, SketchUp 2024/2025 and Windows 10 marked NOT verified, aligned network/no-telemetry
+  wording with SECURITY, and documented that the workspace guard is not a code sandbox.
+- Post-release docs updated: GitHub repo/Release/CI links and asset hashes, public state, About/Topics (description
+  and 10 topics set; Homepage intentionally empty); `RELEASE_NOTES.md` gained a post-release record section.
+- Known unresolved SketchUp 2026.2.243 issue observed during this audit: a DAE import followed by an undoable
+  `su_run`/`su_eval` (or `preview`/audit) can crash SketchUp. Not caused by the guard; workaround and NOT TESTED
+  status documented in README/SECURITY/REGRESSION.
+
 ## [1.52.0] — 2026-12-25
 
 - Release copy rewritten for GitHub / DSH: new Chinese and English READMEs,
