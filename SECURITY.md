@@ -83,14 +83,6 @@ and disclosure; no bug bounty is offered.
   attacker who can race/replace directories between the check and the write, or who runs
   their own Ruby through `su_run`/`su_eval`, is outside its protection. Treat it as a
   defence against file-tool mistakes, not as isolation from untrusted local code.
-- **Observed SketchUp crash (unresolved, upstream triage pending).** On SketchUp 2026.2.243,
-  importing a DAE via `su_import` and then running an undoable `su_run`/`su_eval` (including
-  `preview`) or an audit can crash SketchUp (BugSplat). The same sequence reproduced before
-  the workspace-guard changes, so it is not caused by the path guard. Save/restart SketchUp
-  after a DAE import before using undo/preview/audit, or avoid that combination; keep your
-  own backups. Positive import of an in-workspace DAE is currently NOT TESTED in the live
-  guard regression for this reason; the import entry point is still checked for rejection
-  outside the workspace.
 
 ## Out of scope
 

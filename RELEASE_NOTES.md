@@ -96,7 +96,9 @@ SketchUp 端也可以直接用 `dsh-sketchup-studio-1.53.0.rbz` 通过 Extension
   - `dsh-sketchup-studio-1.53.0.rbz`：7 项，48,137 字节，
     SHA-256 `B4BB06C42C562455F30FD520B6419384224883FA8EDBB9A966B754BE20CE02C4`
 - 本发布说明的“验证方式”反映 v1.53.0 发布时的本地真机范围；CI 仍不运行 SketchUp 真机测试。
-  发布后对工作区路径安全、README/SECURITY/REGRESSION 的更新位于 `v1.53.0` 之后的 `main` 提交，
+  发布后维护（`v1.53.0` 之后的 `main` 提交）：工作区路径安全加固、**preview 回滚修复**——旧 preview 在无改动时仍调用
+  `Sketchup.undo`，会误撤销上一个操作（例如 DAE 导入），进而可能触发 SketchUp 2026 原生崩溃；现在 preview 用
+  `abort_operation` 原地回滚，不再触碰旧撤销记录——以及 README/SECURITY/REGRESSION 更新。这些提交
   **不修改已发布的 Tag / Release，也不替换已发布附件**。仍未完成的真机项见 `docs/REGRESSION.md`。
 
 资源来源与许可：见 `PROVENANCE.md`（历史私有样例已下架，仅保留在维护者本地归档）。安全问题：见 `SECURITY.md`。

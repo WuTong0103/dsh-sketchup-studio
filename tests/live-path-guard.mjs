@@ -9,10 +9,14 @@
 // Run after `su_ensure`:
 //   node --import ./tests/stubs/register.mjs tests/live-path-guard.mjs
 //
+// A fresh SketchUp session is NOT required, but the DAE import followed by the
+// preview edges below also exercises the preview-rollback regression fixed in
+// ops.rb (raw bridge + host import path).
 // The test writes only to its own scratch dirs (inside the workspace and one
-// temp directory outside it), restores nothing destructive, and removes the
-// scratch dirs at the end. The active document is saved to test files inside
-// its scratch dir at the end.
+// temp directory outside it) and removes the outside one. The active document
+// is saved to the scratch dir inside the package at the end; that gitignored
+// dir is intentionally left behind (SketchUp keeps the model open) and can be
+// removed after SketchUp is stopped.
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -111,17 +115,18 @@ const allowedExport = await client.call('export', { path: join(outside, 'allow-t
 assert.equal(allowedExport.result.exported, true)
 assert.ok((await fs.stat(join(outside, 'allow-true.dae'))).size > 1000, 'explicit allow_outside=true exports the DAE')
 
-// Positive in-workspace direct operations: shot, export, run, save.
-// NOTE: a positive import is intentionally not exercised here. On SketchUp
-// 2026.2.243 (26.2.243) importing a DAE and then running any undoable
-// eval/preview crashes SketchUp (reproduced without these guard changes), so
-// this test only verifies that import is *rejected* outside the workspace.
+// Positive in-workspace direct operations: shot, export, import, run, save.
+// Importing a DAE and then running preview/eval is covered here too: the
+// preview rollback bug that used to crash SketchUp after DAE import is fixed
+// in ops.rb (preview now aborts the operation instead of calling Sketchup.undo).
 const shotOk = await client.call('shot', { path: join(WORK, 'direct-ok.png'), width: 320, height: 240 })
 assert.equal(shotOk.ok, true)
 assert.ok((await fs.stat(join(WORK, 'direct-ok.png'))).size > 1000)
 const exported = await client.call('export', { path: join(WORK, 'direct-out.dae') }, { timeoutMs: 180000 })
 assert.equal(exported.result.exported, true)
 assert.ok((await fs.stat(join(WORK, 'direct-out.dae'))).size > 1000)
+const imported = await client.call('import', { path: join(WORK, 'direct-out.dae') }, { timeoutMs: 180000 })
+assert.equal(imported.result.imported, true)
 const ran = await client.call('run', { script: directTask, backup: false }, { timeoutMs: 60000 })
 assert.equal(ran.result.result.ok, true)
 const saved = await client.call('save', { path: join(WORK, 'direct-saved.skp'), overwrite: true }, { timeoutMs: 180000 })
@@ -144,6 +149,8 @@ assert.ok((await fs.stat(join(WORK, 'host-shot.png'))).size > 1000)
 const hostExport = await call('su_export', { path: 'host-export.dae' })
 assert.equal(hostExport.exported, true)
 assert.ok((await fs.stat(join(WORK, 'host-export.dae'))).size > 1000)
+const hostImport = await call('su_import', { path: 'direct-out.dae' })
+assert.equal(hostImport.imported, true)
 const hostRun = await call('su_run', { script: directTask, backup: false })
 assert.equal(hostRun.result.ok, true)
 
@@ -213,9 +220,8 @@ const keptActiveModelDir = WORK
 
 console.log(JSON.stringify({
   ok: true,
-  direct: { shot: true, save: true, export: true, importNegativeGuard: true, run: true, allowOutsideTrue: true, allowOutsideNonBooleanRejected: true },
-  host: { capture: true, save: true, export: true, importNegativeGuard: true, run: true, allowOutsideIgnored: true },
-  positiveImport: 'NOT TESTED (SketchUp 2026 DAE import followed by undo/preview crashes SketchUp; pre-existing issue)',
+  direct: { shot: true, save: true, export: true, import: true, run: true, allowOutsideTrue: true, allowOutsideNonBooleanRejected: true },
+  host: { capture: true, save: true, export: true, import: true, run: true, allowOutsideIgnored: true },
   junction: true,
   danglingJunction: true,
   rubyGuardEdges: true,

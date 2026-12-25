@@ -112,7 +112,7 @@ const TEXT = new Set(['.md', '.js', '.mjs', '.json', '.py', '.rb', '.ps1', '.yml
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name) && !/^(asset-brief-|asset-import-|oda-test-|preflight-|tmp)/u.test(entry.name)) walk(join(dir, entry.name), out)
+      if (!SKIP_DIRS.has(entry.name) && !/^(asset-brief-|asset-import-|oda-test-|preflight-|tmp|pip-|\.live-.*work)/u.test(entry.name)) walk(join(dir, entry.name), out)
     } else if (TEXT.has(entry.name.slice(entry.name.lastIndexOf('.')))) out.push(join(dir, entry.name))
   }
   return out

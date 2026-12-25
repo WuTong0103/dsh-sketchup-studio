@@ -53,7 +53,8 @@
     "check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1",
     "check:live": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Live",
     "check:python-live": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -PythonLive",
-    "test:live-paths": "node --import ./tests/stubs/register.mjs tests/live-path-guard.mjs"
+    "test:live-paths": "node --import ./tests/stubs/register.mjs tests/live-path-guard.mjs",
+    "test:live-dae": "node --import ./tests/stubs/register.mjs tests/live-dae-regression.mjs"
   },
   "dsh": {
     "bundle": {

@@ -87,7 +87,10 @@ su_save   { path: "SU/产出/…/model.skp" }  # 存 .skp
   [Tag v1.53.0](https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798806647)（离线的 Node / Python / Ruby 语法 / PowerShell 语法 / ZIP·RBZ 构建）
 - 已下载 Release 附件核对：ZIP `0AC0C8D8484D46502083DF14F7ABFA648FBF43BCD70AB4F190632A9D560C8650`（133 项，521,929 B）；
   RBZ `B4BB06C42C562455F30FD520B6419384224883FA8EDBB9A966B754BE20CE02C4`（7 项，48,137 B）
-- 发布后的工作区路径安全加固与文档修正位于 `v1.53.0` 之后的 `main` 提交中，**不会修改已发布的 Tag / Release，也不替换已发布附件**；真机未验证项见 [docs/REGRESSION.md](docs/REGRESSION.md)。
+- 发布后维护（`v1.53.0` 之后的 `main` 提交，**不包含在已发布附件中**）：工作区路径安全加固；
+  **preview 回滚修复**（旧实现即使没有改动也调用 `Sketchup.undo`，会误撤销上一个操作——例如 DAE 导入——进而可能触发
+  SketchUp 2026 原生崩溃；现在 preview 用 operation 的 `abort_operation` 原地回滚，不再触碰旧撤销记录）；文档与测试更新。
+  这些提交**不会修改已发布的 Tag / Release，也不替换已发布附件**；真机未验证项见 [docs/REGRESSION.md](docs/REGRESSION.md)。
 
 ## 工具一览（21 个）
 
@@ -164,10 +167,6 @@ su_save   { path: "SU/产出/…/model.skp" }  # 存 .skp
 - `su_views` 仅 front / top / side / iso 四个视角，空模型会报错；
 - 目标平台为 **Windows + SketchUp 2026**（仅 Windows 11 + SketchUp 26.2.243 / Ruby 3.2.2 实测）；
   **SketchUp 2024、SketchUp 2025、Windows 10 尚未验证**；`.skp` 引用外部贴图时移动目录后可能需要重新链接；
-- **已观察到的 SketchUp 崩溃（未解决，上游待定位）**：SketchUp 2026.2.243 在 `su_import` 导入 DAE 之后，
-  如果随后执行带 undo 的 `su_run`/`su_eval`（含 `preview`）或审计，SketchUp 可能崩溃（BugSplat）。
-  该问题在本次路径安全改动之前也能复现；目前请**导入 DAE 后先保存并重启 SketchUp，再继续撤销/preview/审计**，
-  或避免在同一会话中混合 DAE 导入与这些操作；
 - ODA File Converter 需自行下载并放到 `vendor\oda\app\`，`su_pipeline` 才能转换 DWG；它不随包分发，使用前请自行确认许可；
 - `.venv` 与 `vendor` 不进仓库：pipeline 优先用 DSH 运行时的 Python（numpy / Pillow），可选依赖见 `requirements.txt`（trimesh / python-fcl 用于网格体检），可用 `scripts/make-venv.ps1` 自建 `.venv`。
 
@@ -184,6 +183,9 @@ su_save   { path: "SU/产出/…/model.skp" }  # 存 .skp
 node tests/run.mjs                                        # 离线五套：unit / protocol / tools / schema / release-meta
 node --import ./tests/stubs/register.mjs tests/live-tools.mjs      # 真机：camera / texture / capture / preview / audit
 node --import ./tests/stubs/register.mjs tests/live-path-guard.mjs # 真机：工作区路径围栏（Bridge 直连 + 宿主工具）
+node --import ./tests/stubs/register.mjs tests/live-dae-regression.mjs # 真机：DAE 导入 + preview/undo/redo/save/重新打开/audit
+# 上一条可加 SU_DAE_TEST_REAL_SKP=<本地 .skp 副本路径> 额外跑真实项目模型（测试只打开副本，不改原模型）
+node tests/live.mjs                                     # 自起停真机全套：建模 / 预览 / 撤销重做 / 零件库 / 出图
 pwsh scripts/post-upgrade-check.ps1                      # 版本 / token / 离线 / 真机
 .venv\Scripts\python.exe scripts/build-artifacts.py      # 打包 dist\*.zip、dist\*.rbz
 ```

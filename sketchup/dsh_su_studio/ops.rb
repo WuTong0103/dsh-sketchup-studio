@@ -330,7 +330,8 @@ module DSH
       code = code.map(&:to_s)
 
       preview  = args['preview'] ? true : false
-      use_op   = args.key?('undo') ? (args['undo'] ? true : false) : true
+      # preview 必须在一个可回滚的 operation 里执行；否则无法安全恢复。
+      use_op   = preview || (args.key?('undo') ? (args['undo'] ? true : false) : true)
       op_name  = (args['op_name'] || 'DSH').to_s
       want_val = args['print'] ? true : false
 
@@ -342,6 +343,8 @@ module DSH
       err = nil
       op_started = false
       op_closed = false
+      op_aborted = false
+      after_would_be = nil
       t0 = Time.now
       begin
         if use_op
@@ -353,17 +356,24 @@ module DSH
             results[i] = r unless r.nil?
           end
         end
+        # preview：在回滚之前记录"如果保留改动会是什么样"的快照。
+        after_would_be = snapshot(m) if preview
       rescue Exception => e # rubocop:disable Lint/RescueException
         err = e
       ensure
         if use_op && op_started
           begin
-            if err.nil?
+            if err.nil? && !preview
               m.commit_operation
+              op_closed = true
             else
+              # preview 和出错都直接 abort：abort_operation 会真正回滚改动，
+              # 不碰之前的撤销记录（不能在这里调用 Sketchup.undo——那会撤销
+              # 上一个操作；若上一步是 DAE 导入，还可能在 SketchUp 2026.2.243
+              # 上引发原生崩溃）。
               m.abort_operation
+              op_aborted = true
             end
-            op_closed = true
           rescue StandardError
             nil
           end
@@ -377,29 +387,20 @@ module DSH
                                    "#{err.class}: #{err.message}\n#{trace_of(err).join("\n")}")
       end
 
-      after = snapshot(m)
+      after = preview ? (after_would_be || snapshot(m)) : snapshot(m)
       delta = diff_of(before, after)
       changed = !delta.empty?
 
       undo_note = nil
       if preview
-        # 同样不要拿 Sketchup.undo 的返回值当判据——它成功时返回 nil。
-        # 用"撤销前后的计数差"判断，跟 undo 命令里同一套判据。
-        before_undo = snapshot(m)
-        begin
-          if Sketchup.respond_to?(:undo)
-            Sketchup.undo
-            d = diff_of(before_undo, snapshot(m))
-            undo_note = if d.empty?
-                          'preview 未产生可撤销的变化（或撤销未生效）——请核对 delta'
-                        else
-                          "已撤销（preview 干跑，回滚了 #{d.inspect}）"
-                        end
-          else
-            undo_note = '本 SketchUp 版本不提供 Sketchup.undo，preview 未能撤销——改动仍在！'
-          end
-        rescue StandardError => e
-          undo_note = "撤销失败：#{e.class}: #{e.message}——改动仍在！"
+        if op_aborted
+          undo_note = if changed
+                        "已回滚（preview 干跑，回滚了 #{delta.inspect}）"
+                      else
+                        'preview 未产生可撤销的变化（模型未改变）'
+                      end
+        else
+          undo_note = 'preview 回滚失败：operation 未能正常 abort——改动可能仍在，请检查模型！'
         end
       end
 
@@ -409,7 +410,7 @@ module DSH
         delta: delta,
         counts_before: before,
         counts_after: after,
-        operation: { name: op_name, wrapped: use_op, started: op_started, committed: op_closed },
+        operation: { name: op_name, wrapped: use_op, started: op_started, committed: op_closed, aborted: op_aborted },
         preview: preview,
         output: clamp_str(cap.digest),
         model_entities: after['entities'],

@@ -123,21 +123,82 @@ GitHub About/Topics. Version remains `1.53.0`; the published `v1.53.0` Tag/Relea
 | Ruby bridge `allow_outside: true` (boolean) outside `shot` + `export` succeed; `"true"` string rejected for `shot`/`export`; `1` rejected for `shot` | live SketchUp | **PASS** |
 | DSH host tools: `su_capture`/`su_save`/`su_export`/`su_run` outside & junction rejected; extra `allow_outside:true` field on `su_save` still rejected; positive `su_capture`/`su_save`/`su_export`/`su_run` inside workspace succeed | live SketchUp + host tool layer | **PASS** |
 | Ruby bridge / host `su_import` outside/junction | live SketchUp | **PASS** (rejected before import) |
-| **Positive `su_import` of an in-workspace file** | live SketchUp | **NOT TESTED** — see observed crash below; intentionally removed from live guard test to avoid destabilising SketchUp |
+| **Positive `su_import` of an in-workspace file** | live SketchUp | **PASS** — direct bridge + host `su_import` with a template-exported DAE and a synthetic minimal DAE; also imported into a copied real project model. Followed by preview/eval/audit without crash after the §2.7 fix |
 | File / directory symlink fixture, real SketchUp bridge | live SketchUp | **SKIP** — symlink creation refused with `EPERM`; Windows junction & dangling junction PASS |
 | Existing live tools: camera / texture / capture / preview / audit (`tests/live-tools.mjs`) | live SketchUp | **PASS** on a fresh template; triangles 2810, collisions 0 |
 | `pwsh scripts/post-upgrade-check.ps1` | live + offline | **PASS** (after guard changes) |
 | GitHub About/Topics update via authenticated API | real GitHub | **PASS** — description and 10 topics set; Homepage left empty |
 | Python pipeline 23 scripts | offline | **PASS 17 / SKIP 6 / FAIL 0** (same classification as §2.2) |
 
-**Observed SketchUp crash (unresolved, upstream triage pending).** On this machine's SketchUp 2026.2.243,
-after importing a DAE (`su_import`, tested with both a DAE exported from the template and a synthetic minimal DAE),
-a later undoable `su_run`/`su_eval` (including `preview`) or audit caused SketchUp to crash with BugSplat and the
-bridge connection to reset. It reproduced on a fresh template with the pre-change import behavior; wrapping
-`m.import` in a SketchUp operation did not fix it, so that wrapper was reverted. The guard changes did not cause or
-fix it. Positive in-workspace import is therefore **NOT TESTED** in this round; negative import guard tests PASS.
-Workaround documented in README / SECURITY: save and restart SketchUp after a DAE import before undo/preview/audit,
-or avoid mixing DAE import with those operations in one session.
+**DAE-import crash: resolved in the post-release maintenance line (see §2.7).** The earlier unresolved note is superseded:
+the crash was caused by preview calling `Sketchup.undo` for a no-op operation, which undid the preceding DAE import.
+Preview now aborts its own operation; the DAE-import + preview / eval / audit / undo / redo / reopen matrix passes on
+SketchUp 2026.2.243. Details, evidence and the exact fix are in §2.7.
+
+### 2.7 DAE-import + undo/preview crash — root cause, fix, verification (2026-12-26)
+
+**Observed symptom (pre-fix)**: On SketchUp 2026.2.243 / Ruby 3.2.2, after `su_import` of a DAE, the next
+undoable `su_run` / `su_eval` (or `preview` / audit) ended with a SketchUp BUG SPLAT and a bridge reset. It
+reproduced with the template model, an exported-template DAE and a hand-written minimal DAE.
+
+**Root cause (plugin-side, proven by controlled probes)**:
+`Ops::ACTIONS['eval']` committed its operation and then, whenever `preview` was requested, called
+`Sketchup.undo` — **even when the operation changed nothing**. After a DAE import, a no-op preview therefore undid
+the *previous* undo step (the import), not the no-op:
+
+```
+before import:       definitions = 1
+after import:        definitions = 2
+preview no-op:       changed = false
+                     preview_undo = 已撤销（preview 干跑，回滚了 {"definitions"=>-1}）
+after preview:       definitions = 1        ← the DAE import was undone!
+next ordinary eval:  returned, then the bridge connection reset / SketchUp crashed (BUG SPLAT).
+```
+
+The DAE data itself was not the fault; `audit_mesh.rb` (undo:false) read the imported model fine, and wrapping
+`m.import` in another `start_operation`/`commit_operation` did **not** fix the crash (wrapper reverted). Empty
+groups added inside a committed operation are auto-removed by SketchUp (unrelated; tests use a real face).
+The stop condition was the invalid preview/undo usage: a no-op preview must not undo an earlier operation.
+
+**Fix (minimal, in `ops.rb` `ACTIONS['eval']`)**:
+- preview operations are always wrapped in an operation (`use_op = preview || ...`);
+- on success with `preview`, call `m.abort_operation` instead of `m.commit_operation` + `Sketchup.undo`;
+  `abort_operation` was verified to roll back geometry (a real face addition inside a test operation returned
+  `entities` from 2 → 1);
+- on a Ruby error, `abort_operation` as before; normal (non-preview) paths still `commit_operation` unchanged;
+- `Sketchup.undo` / `su_undo` / `su_redo` remain available and were not removed or bypassed; no `rescue`
+  hides a native crash; `m.import` itself was not wrapped or changed;
+- `preview` now records `operation.aborted`; `changed`/`delta`/`counts_after` keep the pre-rollback “would-be”
+  semantics, `preview_undo` reports the in-place rollback (or that a no-op changed nothing).
+
+**Verification — one-variable matrix (three fresh baselines via saved `.skp`, each case: reset → import one DAE → one operation)**:
+
+| Configuration | save | ordinary `su_run` | `su_eval` | `preview` (no-op) | audit | undo→redo | save → reopen → preview/eval/audit/undo/redo |
+|---|---|---|---|---|---|---|---|
+| template + synthetic minimal DAE | PASS | PASS | PASS | PASS (defs 2→2) | PASS (2810 tris) | PASS (defs 2→1→2) | PASS |
+| template + DAE exported from template | PASS | PASS | PASS | PASS (defs 3→3) | PASS (2810 tris) | PASS (defs 3→1→3) | PASS |
+| copied real project model + minimal DAE | PASS | PASS | PASS | PASS (defs 126→126) | PASS (4188 tris, 252 collision pairs from the model itself) | PASS (defs 126→125→126) | PASS |
+
+- 3 configurations × 7 cases = **21/21 PASS**; bridge ping OK after every case; no SketchUp crash in this matrix.
+- The matrix baseline for the real project model was a ~221 KB `.skp` copy (`125` definitions before import); the
+  original project file was never opened or modified.
+- Additional sequential live regression `tests/live-dae-regression.mjs` (**PASS**): import synthetic minimal DAE →
+  no-op preview preserves import → ordinary `su_run` → `su_eval` → preview of a **real face addition** is rolled back
+  (counts equal before; definitions preserved) → audit → add face / undo (definitions unchanged) / redo → save →
+  reopen → preview/eval/audit → two more minimal imports + one template-exported import → preview/audit → optional
+  real-model copy scenario (same steps + save/reopen). Real-model result: definitions 125→126, audit 4188 triangles.
+- `tests/live-path-guard.mjs` again includes positive direct-bridge and host `su_import`, followed by preview/eval;
+  PASS; then `tests/live-tools.mjs` PASS.
+- Full end-to-end `tests/live.mjs` (its own launch + quit): **PASS** — build box, measure, capture, history,
+  undo/redo, preview of a real change, `su_run` with `su_kit`/`su_parts` wall, erase, Python `sk_client` shot,
+  cmd-protocol capture. The test harness itself was fixed to read the shared bridge token (required since 1.48)
+  before `waitForBridge`; previously it timed out waiting for a bridge that was already listening.
+- `node tests/run.mjs` 5/5 offline suites PASS; `tests/release-meta.mjs` PASS; Ruby syntax 12/12; Python pipeline
+  23 scripts (17 PASS / 6 SKIP / 0 FAIL); PowerShell parse 4/4; `check.ps1` PASS; `post-upgrade-check.ps1` PASS.
+
+**Still NOT TESTED / limits**: SketchUp 2024/2025, Windows 10, manual UI menu/HtmlDialog/uninstall, pipeline
+`--touching-model` live sections, new commit on GitHub Actions (not pushed), clean-machine install of the new local
+build. File/directory symlink fixtures remain SKIP on this host (`EPERM`); real junctions pass.
 
 ## 3. Manual checklist (not automated; status in this audit)
 

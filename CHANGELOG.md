@@ -72,9 +72,20 @@ for the portability fixes listed below.
   wording with SECURITY, and documented that the workspace guard is not a code sandbox.
 - Post-release docs updated: GitHub repo/Release/CI links and asset hashes, public state, About/Topics (description
   and 10 topics set; Homepage intentionally empty); `RELEASE_NOTES.md` gained a post-release record section.
-- Known unresolved SketchUp 2026.2.243 issue observed during this audit: a DAE import followed by an undoable
-  `su_run`/`su_eval` (or `preview`/audit) can crash SketchUp. Not caused by the guard; workaround and NOT TESTED
-  status documented in README/SECURITY/REGRESSION.
+- **Fixed preview rollback / DAE-import native crash**: `eval` preview used to commit its operation and call
+  `Sketchup.undo` unconditionally — even for a no-op. With a DAE import as the previous operation, preview undid
+  the import; a later undoable `su_run`/`su_eval` or audit then crashed SketchUp 2026.2.243 with a native BUG SPLAT.
+  Preview now rolls its own operation back with `abort_operation` (verified to restore geometry in place) and never
+  calls `Sketchup.undo`; normal operations still commit, and `import` was not wrapped or changed. Evidence and the
+  one-variable matrix (minimal synthetic DAE, template-exported DAE, copied real project model; save / run / eval /
+  preview / audit / undo+redo / save+reopen) are recorded in `docs/REGRESSION.md` §2.7 and reproducible with
+  `tests/live-dae-regression.mjs`.
+- Tests: added `tests/live-dae-regression.mjs` (`npm run test:live-dae`); `tests/live-path-guard.mjs` again covers
+  positive direct and host `su_import` and then the preview/eval path. New live tests leave only gitignored scratch.
+- Test harness fix: `tests/live.mjs` now reads the shared bridge token before waiting for its own SketchUp launch
+  (the bridge requires it since 1.48; the harness previously timed out although the bridge was listening). Full live
+  workflow — box build, measure, capture, undo/redo, preview, `su_kit`/`su_parts` wall, erase, Python shot, capture —
+  passed after the fix.
 
 ## [1.52.0] — 2026-12-25
 

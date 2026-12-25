@@ -89,7 +89,10 @@ Use `su_undo` / `su_history` to roll back, and `su_run preview: true` to dry-run
   [Tag v1.53.0](https://github.com/WuTong0103/dsh-sketchup-studio/actions/runs/51798806647) (offline Node / Python / Ruby syntax / PowerShell syntax / ZIP·RBZ build)
 - Release assets were downloaded and verified: ZIP `0AC0C8D8484D46502083DF14F7ABFA648FBF43BCD70AB4F190632A9D560C8650` (133 entries, 521,929 B);
   RBZ `B4BB06C42C562455F30FD520B6419384224883FA8EDBB9A966B754BE20CE02C4` (7 entries, 48,137 B)
-- Post-release workspace-path hardening and documentation fixes live in `main` commits **after** `v1.53.0`; they do **not** modify the published Tag / Release or replace uploaded assets. Unverified real-hardware items are listed in [docs/REGRESSION.md](docs/REGRESSION.md).
+- Post-release maintenance (`main` commits **after** `v1.53.0`, **not included in the published assets**): workspace path-guard hardening;
+  **preview rollback fix** (the old preview called `Sketchup.undo` even when nothing changed, so it undid the *previous* operation — e.g. a DAE import —
+  which could trigger a native SketchUp 2026 crash; preview now rolls back in place with `abort_operation` and leaves the undo stack alone);
+  documentation and test updates. These commits do **not** modify the published Tag / Release or replace its assets; unverified real-hardware items are listed in [docs/REGRESSION.md](docs/REGRESSION.md).
 
 ## Tools (21)
 
@@ -169,10 +172,6 @@ Environment overrides: `SU_ROOT` (semicolon-separated extra SketchUp install roo
 - `su_views` covers front / top / side / iso only, and fails on an empty model;
 - target platform is **Windows + SketchUp 2026** (only Windows 11 + SketchUp 26.2.243 / Ruby 3.2.2 tested);
   **SketchUp 2024, SketchUp 2025 and Windows 10 are NOT yet verified**; `.skp` files with external textures may need relinking after a move;
-- **observed SketchUp crash (unresolved, upstream triage pending)**: on SketchUp 2026.2.243, after importing a DAE via
-  `su_import`, a later undoable `su_run`/`su_eval` (including `preview`) or audit can crash SketchUp (BugSplat).
-  The same crash was reproduced without the path-guard changes. For now, save and restart SketchUp after a DAE import
-  before using undo/preview/audit, or avoid mixing DAE import with those operations in one session;
 - ODA File Converter is not bundled — drop `ODAFileConverter.exe` into `vendor\oda\app\` to convert DWG (confirm its licence yourself);
 - `.venv` and `vendor` are not in the repository: the pipeline prefers DSH's runtime Python (numpy / Pillow); optional dependencies are listed in `requirements.txt` (trimesh / python-fcl for mesh audits) and `scripts/make-venv.ps1` can create a local `.venv`.
 
@@ -189,6 +188,9 @@ Environment overrides: `SU_ROOT` (semicolon-separated extra SketchUp install roo
 node tests/run.mjs                                        # five offline suites: unit / protocol / tools / schema / release-meta
 node --import ./tests/stubs/register.mjs tests/live-tools.mjs      # live: camera / texture / capture / preview / audit
 node --import ./tests/stubs/register.mjs tests/live-path-guard.mjs # live: workspace guard (raw bridge + host tools)
+node --import ./tests/stubs/register.mjs tests/live-dae-regression.mjs # live: DAE import + preview/undo/redo/save/reopen/audit
+# optionally add SU_DAE_TEST_REAL_SKP=<path-to-a-copy.skp> to also exercise a real project model (only the copy is opened)
+node tests/live.mjs                                     # self-contained live workflow: build / preview / undo-redo / parts / capture
 pwsh scripts/post-upgrade-check.ps1                      # versions / token / offline / live
 .venv\Scripts\python.exe scripts/build-artifacts.py      # build dist\*.zip and dist\*.rbz
 ```

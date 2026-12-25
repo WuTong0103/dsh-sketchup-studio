@@ -16,6 +16,7 @@ import { SuBridgeClient } from '../lib/su-bridge.js'
 import {
   ensureExtension,
   writeBridgeConfig,
+  readBridgeConfig,
   launchSketchUp,
   waitForBridge,
   waitForBridgeClosed,
@@ -32,7 +33,12 @@ const PORT = Number(process.env.SU_PORT || 47321)
 const WORKSPACE = resolve(process.env.DSH_TEST_WORKSPACE || join(PKG, '.live-workspace'))
 const PYTHON = process.env.DSH_PYTHON || process.env.PYTHON || 'python'
 
-const client = new SuBridgeClient({ port: PORT, timeoutMs: 120000 })
+const existingBridge = readBridgeConfig()
+const client = new SuBridgeClient({
+  port: PORT,
+  timeoutMs: 120000,
+  token: existingBridge?.token ?? null,
+})
 
 function log(step, value) {
   console.log(`\n== ${step}`)
@@ -61,6 +67,10 @@ log('shared config', await writeBridgeConfig({
   workspace: WORKSPACE,
   shots: join(WORKSPACE, 'shots'),
 }))
+// 1.48+ bridge requires the shared token. writeBridgeConfig may have just
+// generated one, so refresh the client token before waiting for the bridge.
+const freshBridge = readBridgeConfig()
+if (typeof freshBridge?.token === 'string' && freshBridge.token.length >= 32) client.token = freshBridge.token
 
 const launched = launchSketchUp({ executable, templatePath })
 log('launched SketchUp', launched)
