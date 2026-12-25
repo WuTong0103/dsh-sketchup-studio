@@ -1,0 +1,28 @@
+# dsh-sketchup-studio bundle registration (generic defaults).
+#
+# 路径默认自动探测：SketchUp 可执行文件（含 2024~2026 的 "SketchUp 26" 命名）、
+# 启动模板、Plugins 目录。需要固定时在 profile 的 cordis.patch.yml 里覆盖：
+#
+#   - id: su-studio
+#     name: dsh-sketchup-studio
+#     config:
+#       sketchupExecutable: 'C:\Program Files\SketchUp\SketchUp 2026\SketchUp\SketchUp.exe'
+#       templatePath: 'C:\Program Files\SketchUp\SketchUp 2026\SketchUp\resources\en-US\Templates\Temp01a - Simple.skp'
+#       pluginsDirectory: '%APPDATA%\SketchUp\SketchUp 2026\SketchUp\Plugins'
+#       pythonExecutable: ''          # 空 = 自动找 DSH 运行时的 python
+- insert:
+    - id: su-studio
+      name: dsh-sketchup-studio
+      config:
+        host: '127.0.0.1'
+        port: 47321
+        timeoutMs: 180000
+        launchTimeoutMs: 240000
+        maxOutputChars: 20000
+        pipelineTimeoutMs: 600000
+        displayUnit: 2
+        restrictToWorkspace: true
+        autoInstallExtension: true
+        registerSkill: true
+
+

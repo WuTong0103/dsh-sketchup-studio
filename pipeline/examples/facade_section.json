@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "name": "剖面示例（panel + section）",
+    "units": "mm",
+    "view": "front"
+  },
+  "levels": {
+    "floor": 0,
+    "top": 3000
+  },
+  "masses": [],
+  "fixtures": [
+    {
+      "kind": "panel",
+      "name": "FD-外墙",
+      "x0": 0,
+      "x1": 6000,
+      "y0": 0,
+      "y1": 200,
+      "z0": 0,
+      "z1": 3000,
+      "openings": [
+        {
+          "x0": 800,
+          "x1": 1800,
+          "z0": 0,
+          "z1": 2100
+        },
+        {
+          "x0": 3200,
+          "x1": 5200,
+          "z0": 900,
+          "z1": 2400
+        }
+      ],
+      "material": {
+        "name": "FD-墙灰",
+        "rgb": "C8C8C8"
+      }
+    },
+    {
+      "kind": "section",
+      "name": "A-A 剖面",
+      "axis": "x",
+      "at": 3000
+    }
+  ],
+  "questions": [],
+  "assumptions": [
+    "剖面仅为示例：x=3000 竖切墙板。"
+  ]
+}

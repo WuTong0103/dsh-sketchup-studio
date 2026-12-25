@@ -1,0 +1,83 @@
+{
+  "name": "dsh-sketchup-studio",
+  "version": "1.53.0",
+  "description": "Drive SketchUp 2026 directly from DeepSeek Harness: 21 su_* tools for modelling, inspection, measuring, UV fixes, viewport renders and saving, plus two skills that turn DXF files or plan images into deliverable models. The plugin talks to SketchUp over a local, token-authenticated bridge on 127.0.0.1; models and files stay on your machine. Start with su_status or su_ensure, and restart SketchUp after updating the extension or rotating the token.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "lib",
+    "sketchup",
+    "skills",
+    "pipeline",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "locale",
+    "icon.svg",
+    "README.en.md",
+    "PROVENANCE.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "requirements.txt",
+    "tests"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "sketchup",
+    "3d-modeling",
+    "bridge",
+    "agent-skill",
+    "dxf",
+    "floorplan"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0",
+    "dsh": "^0.1.0-rc.6 || ^0.2.0-rc.2 || ^0.2.1-alpha.1 || ^0.3.0-rc.1"
+  },
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "test:live": "node --import ./tests/stubs/register.mjs tests/ensure-live.mjs",
+    "test:live-tools": "node --import ./tests/stubs/register.mjs tests/live-tools.mjs",
+    "test:live-lib": "node tests/live.mjs",
+    "make:venv": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/make-venv.ps1",
+    "check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1",
+    "check:live": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Live",
+    "check:python-live": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -PythonLive"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.6 || ^0.2.0-rc.2 || ^0.2.1-alpha.1 || ^0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.18.1 || ^3.18.5-alpha.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
+  },
+  "author": "dsh-sketchup-studio contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WuTong0103/dsh-sketchup-studio.git"
+  },
+  "homepage": "https://github.com/WuTong0103/dsh-sketchup-studio#readme",
+  "bugs": {
+    "url": "https://github.com/WuTong0103/dsh-sketchup-studio/issues"
+  }
+}

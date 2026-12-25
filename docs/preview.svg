@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#112240"/>
+      <stop offset="1" stop-color="#0a1628"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b3158"/>
+      <stop offset="1" stop-color="#152746"/>
+    </linearGradient>
+    <linearGradient id="stage" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b6fa8"/>
+      <stop offset="1" stop-color="#173f66"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="300" rx="18" fill="url(#bg)"/>
+  <rect x="28" y="28" width="584" height="244" rx="14" fill="#0d1b31" fill-opacity="0.55" stroke="#27446f" stroke-width="1"/>
+
+  <!-- DeepSeek Harness conversation panel -->
+  <rect x="44" y="62" width="170" height="176" rx="16" fill="url(#card)" stroke="#3d5f94" stroke-width="1.6"/>
+  <circle cx="68" cy="88" r="7" fill="#4b8bff"/>
+  <circle cx="90" cy="88" r="4" fill="#3d5f94"/>
+  <circle cx="104" cy="88" r="4" fill="#3d5f94"/>
+  <rect x="62" y="110" width="122" height="9" rx="4.5" fill="#7ea6e0" fill-opacity="0.85"/>
+  <rect x="62" y="128" width="88" height="9" rx="4.5" fill="#4f74a8" fill-opacity="0.8"/>
+  <rect x="62" y="150" width="134" height="40" rx="10" fill="#0f2140" stroke="#2e4f80" stroke-width="1.2"/>
+  <rect x="74" y="162" width="86" height="7" rx="3.5" fill="#6f9bd8" fill-opacity="0.85"/>
+  <rect x="74" y="176" width="112" height="7" rx="3.5" fill="#3f6395" fill-opacity="0.9"/>
+
+  <!-- Local bridge with token check -->
+  <line x1="222" y1="150" x2="352" y2="150" stroke="#4f8cff" stroke-width="2.6" stroke-dasharray="7 8" stroke-linecap="round"/>
+  <path d="M352 150 L340 143 L340 157 Z" fill="#4f8cff"/>
+  <circle cx="287" cy="150" r="17" fill="#12305f" stroke="#63a0ff" stroke-width="2"/>
+  <path d="M287 141 L296 146 L296 155 L287 160 L278 155 L278 146 Z" fill="none" stroke="#9cc3ff" stroke-width="2"/>
+  <polyline points="281.5 150.5 286 155 293 147" fill="none" stroke="#9cc3ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- SketchUp stage model on axes -->
+  <line x1="392" y1="214" x2="606" y2="214" stroke="#ff5f57" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <line x1="392" y1="214" x2="330" y2="244" stroke="#3ddc84" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <line x1="392" y1="214" x2="392" y2="66" stroke="#4f8cff" stroke-width="2" stroke-linecap="round" fill="none"/>
+
+  <!-- stage platform -->
+  <polygon points="392,216 486,262 604,212 518,170" fill="url(#stage)" stroke="#5f9ddb" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="392,216 486,262 486,277 392,231" fill="#0d2238" stroke="#2a5381" stroke-width="1.4" stroke-linejoin="round"/>
+  <polygon points="486,262 604,212 604,227 486,277" fill="#0b1c30" stroke="#234a75" stroke-width="1.4" stroke-linejoin="round"/>
+
+  <!-- central arch / portal -->
+  <path d="M444 208 L444 146 Q498 106 552 146 L552 208 L532 216 L532 154 Q498 128 464 154 L464 216 Z" fill="#e8f1ff" fill-opacity="0.92" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- inner screen -->
+  <polygon points="472,196 498,184 524,196 498,208" fill="#f2b84b" fill-opacity="0.92" stroke="#ffffff" stroke-width="1"/>
+  <!-- side pillars -->
+  <rect x="424" y="176" width="12" height="42" rx="2.5" fill="#7fa6dd" stroke="#ffffff" stroke-width="1"/>
+  <rect x="560" y="176" width="12" height="42" rx="2.5" fill="#7fa6dd" stroke="#ffffff" stroke-width="1"/>
+  <!-- moon -->
+  <circle cx="566" cy="84" r="19" fill="#f6d68a" fill-opacity="0.95"/>
+  <circle cx="566" cy="84" r="31" fill="#f6d68a" fill-opacity="0.12"/>
+
+  <!-- saved files / deliverables -->
+  <rect x="52" y="252" width="92" height="16" rx="8" fill="#1c3355" stroke="#2f4f7a" stroke-width="1"/>
+  <circle cx="66" cy="260" r="4" fill="#3ddc84"/>
+  <rect x="78" y="256" width="52" height="7" rx="3.5" fill="#4f6f9e" fill-opacity="0.9"/>
+</svg>
+

@@ -1,0 +1,13 @@
+# Normalise line endings for source; keep binary fixtures untouched.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.dxf binary
+*.skp binary
+*.skb binary
+*.zip binary
+*.rbz binary
+*.ico binary

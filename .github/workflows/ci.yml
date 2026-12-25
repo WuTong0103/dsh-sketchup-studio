@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: Offline tests, static checks and packaging
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pipeline Python dependencies (binary wheels only)
+        run: python -m pip install --only-binary=:all: numpy pillow trimesh python-fcl
+
+      - name: Node offline suites
+        run: node tests/run.mjs
+
+      - name: Pipeline offline suites (no SketchUp; live parts self-skip)
+        shell: pwsh
+        run: |
+          $failed = @()
+          Get-ChildItem pipeline/tests -Filter 'verify_*.py' | Sort-Object Name | ForEach-Object {
+            Write-Host "===== $($_.Name) ====="
+            python $_.FullName
+            if ($LASTEXITCODE -ne 0) { $failed += $_.Name }
+          }
+          if ($failed.Count -gt 0) {
+            Write-Host "FAILED pipeline tests: $($failed -join ', ')"
+            exit 1
+          }
+          Write-Host 'All pipeline offline tests exited 0'
+
+      - name: Python syntax check
+        run: python -m compileall -q pipeline scripts
+
+      - name: Ruby syntax check
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+      - name: ruby -c on extension files
+        shell: pwsh
+        run: |
+          $failed = @()
+          Get-ChildItem sketchup -Recurse -Filter '*.rb' | ForEach-Object {
+            ruby -c $_.FullName
+            if ($LASTEXITCODE -ne 0) { $failed += $_.FullName }
+          }
+          if ($failed.Count -gt 0) { $failed | ForEach-Object { Write-Host "SYNTAX FAIL: $_" }; exit 1 }
+
+      - name: PowerShell syntax check
+        shell: pwsh
+        run: |
+          $failed = 0
+          Get-ChildItem scripts -Filter '*.ps1' | ForEach-Object {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { $failed++; Write-Host "PARSE FAIL: $($_.Name)"; $errors | ForEach-Object { Write-Host $_.Message } }
+          }
+          if ($failed -gt 0) { exit 1 }
+
+      - name: Build release artifacts
+        run: python scripts/build-artifacts.py
+
+      - name: Upload built artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-sketchup-studio-dist
+          path: |
+            dist/*.zip
+            dist/*.rbz
+          if-no-files-found: error
+
+      - name: Locale and metadata checks (already part of node tests; listed for clarity)
+        run: node tests/release-meta.mjs

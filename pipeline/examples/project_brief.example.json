@@ -1,0 +1,49 @@
+{
+  "schema": "su.project-brief.v1",
+  "project": "示例小展厅",
+  "units": "mm",
+  "updated_at": "2026-11-29",
+  "model": {
+    "path": "models/example.skp",
+    "expected_size_mm": [
+      12000,
+      8000,
+      4500
+    ],
+    "tolerance_mm": 50
+  },
+  "sources": [
+    {
+      "role": "drawing",
+      "path": "drawings/example.dxf",
+      "sha256": "替换成图纸的 sha256"
+    }
+  ],
+  "constraints": [
+    {
+      "id": "C1",
+      "text": "示例：外包尺寸 12m×8m×4.5m",
+      "check": "bbox"
+    },
+    {
+      "id": "C2",
+      "text": "示例：入口门洞不能被展柜完全遮挡",
+      "check": "manual"
+    }
+  ],
+  "required_names": [
+    "外墙",
+    "入口门"
+  ],
+  "forbidden_names": [
+    "临时",
+    "废弃"
+  ],
+  "non_goals": [
+    "不做结构计算",
+    "不做灯光设计"
+  ],
+  "approval": {
+    "destructive_requires_confirm": true
+  }
+}

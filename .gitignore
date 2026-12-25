@@ -1,0 +1,50 @@
+# --- local/runtime environment (never commit) ---
+.venv/
+vendor/
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.test-extension/
+.live-tools-work/
+.local-backup/
+dist/
+*.log
+*.tmp
+
+# --- editor / OS noise ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- local backup files (scripts/profile edits) ---
+*.bak
+*.bak-studio-*
+*.orig
+*.rej
+
+# --- local-only development notes (kept in the maintainer's archive) ---
+LOCAL-REBUILD.md
+临时/
+
+# --- runtime/user artefacts that must never be published ---
+config.json
+cameras.json
+backups/
+shots/
+*.skp
+*.skb
+
+# --- scratch directories created by pipeline tests when run from the repo root ---
+asset-brief-*/
+asset-import-*/
+oda-test-*/
+preflight-*/
+tmp*.json
+

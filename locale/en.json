@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "SketchUp Studio",
+    "description": "Drive SketchUp 2026 directly from DeepSeek Harness: 21 su_* tools for modelling, inspection, measuring, UV fixes, viewport renders and saving, plus two skills that turn DXF files or plan images into deliverable models. The plugin talks to SketchUp over a local, token-authenticated bridge on 127.0.0.1; models and files stay on your machine. Start with su_status or su_ensure, and restart SketchUp after updating the extension or rotating the token.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "SketchUp 工作室",
+    "description": "在 DeepSeek Harness 里直接驱动 SketchUp 2026：21 个 su_* 工具负责建模、检查、量尺寸、修 UV、出图和保存，2 个技能把 DXF 或平面图变成可交付模型。插件在本机通过带随机令牌的 127.0.0.1 桥与 SketchUp 通信，模型和文件不出本机；先调用 su_status 或 su_ensure 连接，更新扩展或轮换令牌后需重启 SketchUp。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

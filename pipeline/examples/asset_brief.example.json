@@ -1,0 +1,28 @@
+{
+  "schema": "su.asset-brief.v1",
+  "name": "示例：模块化展台长凳",
+  "category": "furniture",
+  "style": "TODO：按参考图记录（如：现代简约 / 工业风）",
+  "quantity": 3,
+  "dimensions_mm": [1800, 450, 450],
+  "placement": {
+    "anchor": "floor",
+    "support": "floor",
+    "rotation_deg": 0
+  },
+  "license": {
+    "type": "TODO：核对后填写（如 CC0-1.0 / CC-BY-4.0 / 商用授权 / 自建）",
+    "commercial_ok": false,
+    "source_url": "https://example.com/reference/TODO-asset-page",
+    "author": "TODO：参考图/模型作者（未知写 unknown）"
+  },
+  "source_mode": "procedural",
+  "source": {
+    "url": "",
+    "format": "",
+    "sha256": "",
+    "file": ""
+  },
+  "poly_budget": 8000,
+  "notes": "TODO：说明尺寸依据（参考图/现场测量）、放置位置与收边方式。本文件仅演示字段格式，未下载或引用任何真实模型。"
+}
