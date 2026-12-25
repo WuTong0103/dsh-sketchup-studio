@@ -11,6 +11,10 @@ jobs:
   offline:
     name: Offline tests, static checks and packaging
     runs-on: windows-latest
+    env:
+      # Windows runners default to a legacy code page; pipeline tests print Chinese.
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
 
     steps:
       - name: Checkout
