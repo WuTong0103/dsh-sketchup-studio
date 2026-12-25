@@ -27,7 +27,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install pipeline Python dependencies (binary wheels only)
-        run: python -m pip install --only-binary=:all: numpy pillow trimesh python-fcl
+        run: "python -m pip install --only-binary=:all: numpy pillow trimesh python-fcl"
 
       - name: Node offline suites
         run: node tests/run.mjs
